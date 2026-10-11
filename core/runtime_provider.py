@@ -58,6 +58,7 @@ class RuntimeProvider:
             dry_run=dry_run,
         )
         self.last_applied_configuration: ConfigurationDictionary = {}
+        self.configuration_errors: list[str] = []
 
     def build_configuration(self, pre_apply_configuration: bool = False):
         """
@@ -89,12 +90,34 @@ class RuntimeProvider:
             self.logger.info(
                 LOG_STAGE_STARTED.format("Pre-Applying Configuration Stage.")
             )
-            self.__apply_feature_configurations()
+            errors = self.validate_configuration()
+            if errors:
+                self.logger.warning(
+                    "Configuration has %d error(s), the game will fail to launch"
+                    + " until they are fixed: %s",
+                    len(errors),
+                    "; ".join(errors),
+                )
 
-    def __apply_feature_configurations(self):
+    def validate_configuration(self) -> list[str]:
+        """
+        Applies the current configuration to every feature without raising,
+        collecting the errors reported by each failing feature.
+
+        Returns:
+            list[str]: The error messages, empty if the configuration applied cleanly.
+        """
+        self.__apply_feature_configurations(collect_errors=True)
+        return self.configuration_errors
+
+    def __apply_feature_configurations(self, collect_errors: bool = False):
         """
         Applies the current configuration to every feature, skipping the work
         if the configuration is identical to the one last applied.
+
+        Args:
+            collect_errors (bool): When True, errors raised by features are stored
+                in `configuration_errors` instead of being propagated.
         """
         # Compare with last applied configuration to avoid re-applying
         if json.dumps(self.last_applied_configuration, sort_keys=True) == json.dumps(
@@ -106,10 +129,22 @@ class RuntimeProvider:
             return
 
         self.runtime_configuration.reset()
+        self.configuration_errors = []
         for feature in self.features:
-            _ = feature.try_apply_configuration(
-                self.configuration, self.runtime_configuration
-            )
+            try:
+                _ = feature.try_apply_configuration(
+                    self.configuration, self.runtime_configuration
+                )
+            except RuntimeError as e:
+                if not collect_errors:
+                    raise
+                message = str(e)
+                if e.__cause__ is not None:
+                    message += f": {e.__cause__}"
+                self.configuration_errors.append(message)
+        # A failed configuration is not marked as applied, so it is retried on run
+        if self.configuration_errors:
+            return
         self.last_applied_configuration = self.configuration.copy()
 
     def run(self, run_with_trainers: bool = True):

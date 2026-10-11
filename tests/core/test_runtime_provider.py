@@ -54,6 +54,14 @@ class RecordingFeature(FeatureProvider):
         self.calls.append((self.name, "after_execution"))
 
 
+class FailingFeature(RecordingFeature):
+    """A RecordingFeature whose apply_configuration always fails."""
+
+    def apply_configuration(self, _configuration, _runtime_configuration):
+        self.calls.append((self.name, "apply_configuration"))
+        raise ValueError("boom")
+
+
 class TestRuntimeProvider(unittest.TestCase):
     def _make_provider(self, features: list[FeatureProvider]) -> RuntimeProvider:
         storage = MagicMock(spec=ConfigStorage)
@@ -156,6 +164,35 @@ class TestRuntimeProvider(unittest.TestCase):
         provider.configuration["NEW_KEY"] = "changed"
         provider.run()
         self.assertIn(("A", "apply_configuration"), calls)
+
+    def test_build_configuration_pre_apply_collects_errors_instead_of_raising(self):
+        calls: list[tuple[str, str]] = []
+        failing = FailingFeature("F", calls, extra_config={"KEY": "value"})
+        feature = RecordingFeature("A", calls)
+        provider = self._make_provider([failing, feature])
+        provider.build_configuration(pre_apply_configuration=True)
+        self.assertEqual(len(provider.configuration_errors), 1)
+        self.assertIn("FailingFeature", provider.configuration_errors[0])
+        self.assertIn("boom", provider.configuration_errors[0])
+        # Remaining features are still applied so all errors are reported
+        self.assertIn(("A", "apply_configuration"), calls)
+
+    def test_run_raises_when_pre_applied_configuration_had_errors(self):
+        calls: list[tuple[str, str]] = []
+        provider = self._make_provider([FailingFeature("F", calls, extra_config={"KEY": "value"})])
+        provider.build_configuration(pre_apply_configuration=True)
+        with self.assertRaises(RuntimeError):
+            provider.run()
+
+    def test_validate_configuration_clears_errors_once_fixed(self):
+        calls: list[tuple[str, str]] = []
+        failing = FailingFeature("F", calls, extra_config={"KEY": "value"})
+        provider = self._make_provider([failing])
+        provider.build_configuration()
+        self.assertTrue(provider.validate_configuration())
+        provider.features = [RecordingFeature("A", calls)]
+        provider.configuration["KEY"] = "changed"
+        self.assertEqual(provider.validate_configuration(), [])
 
     def test_run_action_applies_configuration_and_invokes_action(self):
         provider = self._make_provider([])

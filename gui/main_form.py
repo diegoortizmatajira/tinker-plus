@@ -19,6 +19,7 @@ from ttkbootstrap.style import (
     STRIPED,
     SUCCESS,
 )
+from ttkbootstrap.dialogs import Messagebox
 
 from core import RuntimeProvider, LogFactory, SteamUtil
 from defaults import (
@@ -337,9 +338,28 @@ class MainForm:
         """
         self.logger.info("Starting play mode, with_trainers=%s", with_trainers)
         self.generator.recover_values(self.runtime_provider.configuration)
+        errors = self.runtime_provider.validate_configuration()
+        if errors:
+            self.__show_configuration_errors(errors, "Cannot start the game")
+            return
         if self.close_after_run:
             self.form.destroy()
         self.runtime_provider.run(with_trainers)
+
+    def __show_configuration_errors(self, errors: list[str], title: str):
+        """Displays a modal warning listing the configuration errors.
+
+        Args:
+            errors (list[str]): The error messages to display.
+            title (str): The dialog title.
+        """
+        Messagebox.show_warning(
+            "The current configuration has errors:\n\n"
+            + "\n".join(f"• {error}" for error in errors)
+            + "\n\nCheck the configuration tabs before playing.",
+            title=title,
+            parent=self.form,
+        )
 
     def on_play_with_trainer_click(self):
         """
@@ -381,8 +401,17 @@ class MainForm:
         self.logger.info(
             LOG_TIMER_ACTION.format("Starting countdown timer for auto-play")
         )
+        errors = self.runtime_provider.configuration_errors
+        if errors:
+            # Auto-play would only fail, so wait for the user to fix the configuration
+            _ = self.form.after(
+                0,
+                lambda: self.__show_configuration_errors(
+                    errors, "Configuration errors"
+                ),
+            )
         # Only start timer if countdown is greater than 0
-        if self.countdown_in_seconds > 0:
+        elif self.countdown_in_seconds > 0:
             self.timer_running = True
             self.on_timer_tick()
         # Start the Tkinter main event loop
