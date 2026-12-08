@@ -1,7 +1,8 @@
+import logging
 import unittest
 
 from features.external_tools import ExternalTools
-from model import Command, RuntimeConfiguration
+from model import Command, CommandCategory, RuntimeConfiguration
 
 
 class TestExternalToolsApplyConfiguration(unittest.TestCase):
@@ -24,6 +25,33 @@ class TestExternalToolsApplyConfiguration(unittest.TestCase):
         game_command = Command.from_string("game.exe")
         wrapped = wrappers[0].wrapper(game_command, self.runtime_configuration)
         self.assertEqual(wrapped.get_chain_command(), ["gamemoderun", "game.exe"])
+
+    def test_tool_wrappers_apply_when_assembling_the_game_script(self):
+        """Regression: with run-with-script (the default) the game command is
+        assembled with is_script=True, so these wrappers must opt in or they
+        are silently dropped from the final command."""
+        self.feature.apply_configuration(
+            {
+                "GAMEMODERUN_ENABLED": True,
+                "GAMESCOPE_ENABLED": True,
+                "MANGOHUD_ENABLED": True,
+            },
+            self.runtime_configuration,
+        )
+        wrappers = self.runtime_configuration.pipeline_wrappers
+        assert wrappers is not None
+        self.assertEqual(len(wrappers), 3)
+        logger = logging.getLogger("test")
+        for wrapper in wrappers:
+            result = wrapper.wrap(
+                Command.from_string("game.exe", category=CommandCategory.GAME),
+                self.runtime_configuration,
+                command_category=CommandCategory.GAME,
+                logger=logger,
+                is_script=True,
+            )
+            self.assertIn("game.exe", result.get_full_command())
+            self.assertNotEqual(result.get_full_command(), "game.exe")
 
     def test_gamemoderun_disabled_adds_no_wrapper(self):
         self.feature.apply_configuration(

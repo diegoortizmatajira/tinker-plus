@@ -93,7 +93,7 @@ class ExternalTools(FeatureProvider):
         if GAMEMODERUN_ENABLED_PROPERTY.get(configuration):
             self.logger.info("Enabling GameModeRun wrapper.")
             runtime_configuration.add_pipeline_wrapper(
-                CommandWrapper.from_command_str("gamemoderun")
+                CommandWrapper.from_command_str("gamemoderun", use_in_script=True)
             )
         if GAMESCOPE_ENABLED_PROPERTY.get(configuration):
             gamescope_args = GAMESCOPE_ARGS_PROPERTY.get(configuration) or ""
@@ -102,12 +102,15 @@ class ExternalTools(FeatureProvider):
             )
             command = Command.from_string("gamescope", gamescope_args)
             runtime_configuration.add_pipeline_wrapper(
-                CommandWrapper(wrapper=lambda cmd, _: Command([command, "--", cmd]))
+                CommandWrapper(
+                    wrapper=lambda cmd, _: Command([command, "--", cmd]),
+                    use_in_script=True,
+                )
             )
         if MANGOHUD_ENABLED_PROPERTY.get(configuration):
             self.logger.info("Enabling MangoHUD wrapper.")
             runtime_configuration.add_pipeline_wrapper(
-                CommandWrapper.from_command_str("mangohud")
+                CommandWrapper.from_command_str("mangohud", use_in_script=True)
             )
 
         runtime_configuration.external_terminal_command_template = (
