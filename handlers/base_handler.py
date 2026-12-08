@@ -10,6 +10,7 @@ from features.environment_variables import EnvironmentVariables
 from features.external_tools import ExternalTools
 from features.game_files_backup import GameFilesBackup
 from features.game_runner import GameRunner
+from features.ge_proton_options import GeProtonOptions
 from features.general_runtime import GeneralRuntime
 from features.gui_options import CURRENT_GUI_OPTIONS
 from features.human_readable_links import HumanReadableLinks
@@ -65,6 +66,7 @@ class BaseHandler(ABC):
                 SteamTools(),
                 UmuRunner(),
                 ProtonSelection(),
+                GeProtonOptions(),
                 SdlConfig(),
                 WineConfig(),
                 PrefixSelection(),

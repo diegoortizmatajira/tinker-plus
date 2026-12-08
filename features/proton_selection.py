@@ -102,7 +102,8 @@ PROTON_DXVK_D3D8_PROPERTY = ConfigurationProperty(
     bool,
     "PROTON_DXVK_D3D8",
     "PROTON_DXVK_D3D8",
-    "Enable DXVK's D3D8 support",
+    "Enable DXVK's D3D8 support. Not needed in GE-Proton 11-14 or later, where"
+    + " d8vk is the default (see PROTON_NO_D8VK to turn it off).",
     generated_environment_variable="PROTON_DXVK_D3D8",
 )
 PROTON_ENABLE_NVAPI_PROPERTY = ConfigurationProperty(
@@ -152,7 +153,8 @@ PROTON_ENABLE_HDR_PROPERTY = ConfigurationProperty(
     bool,
     "PROTON_ENABLE_HDR",
     "PROTON_ENABLE_HDR (Proton 10.1 or later)",
-    "Enable HDR support in Proton",
+    "Enable HDR support in Proton. GE-Proton 11-9 or later no longer needs it;"
+    + " see also PROTON_FORCE_HDR and DXVK_NO_HDR.",
     generated_environment_variable="PROTON_ENABLE_HDR",
 )
 
