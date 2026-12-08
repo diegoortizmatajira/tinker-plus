@@ -4,6 +4,7 @@ Module for selecting proton version.
 
 import logging
 import os
+from dataclasses import dataclass
 from typing import override
 
 from core import (
@@ -16,6 +17,7 @@ from model import (
     ConfigurationProperty,
     ListItem,
     CommandCategory,
+    get_proton_major_version,
     CommandWrapper,
     RuntimeConfiguration,
     ConfigurationDictionary,
@@ -293,6 +295,53 @@ def build_compat_config_items(configuration: ConfigurationDictionary) -> list[st
     return items
 
 
+@dataclass(frozen=True)
+class VersionRange:
+    """Range of Proton major versions in which an option has an effect."""
+
+    minimum: int | None = None
+    maximum: int | None = None
+
+    def contains(self, version: int) -> bool:
+        """Whether the given Proton major version is inside the range."""
+        return (self.minimum is None or version >= self.minimum) and (
+            self.maximum is None or version <= self.maximum
+        )
+
+    def describe(self) -> str:
+        """Human readable description of the range."""
+        if self.minimum is not None and self.maximum is not None:
+            return f"Proton {self.minimum} to {self.maximum}"
+        if self.minimum is not None:
+            return f"Proton {self.minimum} or later"
+        return f"Proton {self.maximum} or earlier"
+
+
+# Boolean options that only have an effect in some Proton major versions.
+VERSION_GATED_OPTIONS: dict[str, VersionRange] = {
+    PROTON_NO_ESYNC_PROPERTY.name: VersionRange(maximum=10),
+    PROTON_NO_NTSYNC_PROPERTY.name: VersionRange(minimum=11),
+    PROTON_ENABLE_NVAPI_PROPERTY.name: VersionRange(maximum=8),
+    PROTON_DISABLE_NVAPI_PROPERTY.name: VersionRange(minimum=9),
+    PROTON_ENABLE_WAYLAND_PROPERTY.name: VersionRange(minimum=10),
+    PROTON_ENABLE_HDR_PROPERTY.name: VersionRange(minimum=10),
+    PROTON_DLSS_INDICATOR_PROPERTY.name: VersionRange(minimum=10),
+    PROTON_FSR4_INDICATOR_PROPERTY.name: VersionRange(minimum=10),
+}
+
+
+def find_unsupported_options(
+    configuration: ConfigurationDictionary, proton_major_version: int
+) -> list[tuple[str, VersionRange]]:
+    """Returns the enabled options that have no effect in the given Proton version."""
+    return [
+        (name, version_range)
+        for name, version_range in VERSION_GATED_OPTIONS.items()
+        if configuration.get(name) is True
+        and not version_range.contains(proton_major_version)
+    ]
+
+
 class ProtonSelection(FeatureProvider):
     """
     A feature provider for selecting the proton version.
@@ -338,6 +387,34 @@ class ProtonSelection(FeatureProvider):
             ],
             "Proton",
         )
+
+    def __warn_unsupported_options(
+        self,
+        configuration: ConfigurationDictionary,
+        runtime_configuration: RuntimeConfiguration,
+    ):
+        """Logs a warning for each enabled option that has no effect in the
+        selected Proton version. Options are still applied; the version is not
+        checked when it cannot be determined."""
+        version = get_proton_major_version(
+            runtime_configuration.steam_compatibility_tool,
+            runtime_configuration.steam_compatibility_tools_path,
+        )
+        if version is None:
+            self.logger.debug(
+                "Proton version of '%s' is unknown; skipping option version checks.",
+                runtime_configuration.steam_compatibility_tool,
+            )
+            return
+        for name, version_range in find_unsupported_options(configuration, version):
+            self.logger.warning(
+                "Option %s is enabled but only applies to %s; the selected tool"
+                " '%s' is Proton %s.",
+                name,
+                version_range.describe(),
+                runtime_configuration.steam_compatibility_tool,
+                version,
+            )
 
     def __apply_compat_config(
         self,
@@ -419,6 +496,7 @@ class ProtonSelection(FeatureProvider):
             runtime_configuration.steam_compatibility_tools_path,
         )
 
+        self.__warn_unsupported_options(configuration, runtime_configuration)
         self.__apply_compat_config(configuration, runtime_configuration)
 
         proton_logs_enabled = PROTON_LOG_PROPERTY.get(configuration)
