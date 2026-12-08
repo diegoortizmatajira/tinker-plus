@@ -69,8 +69,9 @@ PROTON_NO_D3D11_PROPERTY = ConfigurationProperty(
 PROTON_NO_ESYNC_PROPERTY = ConfigurationProperty(
     bool,
     "PROTON_NO_ESYNC",
-    "PROTON_NO_ESYNC",
-    "Do not use eventfd-based in-process synchronization primitives",
+    "PROTON_NO_ESYNC (obsolete in Proton 11)",
+    "Do not use eventfd-based in-process synchronization primitives."
+    + " Obsolete in Proton 11.0; use PROTON_NO_NTSYNC / PROTON_NO_FSYNC instead.",
     generated_environment_variable="PROTON_NO_ESYNC",
 )
 PROTON_NO_FSYNC_PROPERTY = ConfigurationProperty(
@@ -168,6 +169,52 @@ PROTON_PREFER_SDL_PROPERTY = ConfigurationProperty(
     generated_environment_variable="PROTON_PREFER_SDL",
 )
 
+PROTON_NO_NTSYNC_PROPERTY = ConfigurationProperty(
+    bool,
+    "PROTON_NO_NTSYNC",
+    "PROTON_NO_NTSYNC (Proton 11 or later)",
+    "Do not use ntsync-based in-process synchronization primitives (ntsync is"
+    + " the default in Proton 11)",
+    generated_environment_variable="PROTON_NO_NTSYNC",
+)
+PROTON_USE_XALIA_PROPERTY = ConfigurationProperty(
+    bool,
+    "PROTON_USE_XALIA",
+    "PROTON_USE_XALIA",
+    "Enable Xalia, a gamepad UI for some launchers. Leave unset for Proton's"
+    + " dynamic default.",
+    generated_environment_variable="PROTON_USE_XALIA",
+)
+PROTON_HEAP_DELAY_FREE_PROPERTY = ConfigurationProperty(
+    bool,
+    "PROTON_HEAP_DELAY_FREE",
+    "PROTON_HEAP_DELAY_FREE",
+    "Delay some memory frees to work around use-after-free bugs in games",
+    generated_environment_variable="PROTON_HEAP_DELAY_FREE",
+)
+PROTON_SET_GAME_DRIVE_PROPERTY = ConfigurationProperty(
+    bool,
+    "PROTON_SET_GAME_DRIVE",
+    "PROTON_SET_GAME_DRIVE",
+    "Create an S: drive pointing to the game's Steam library",
+    generated_environment_variable="PROTON_SET_GAME_DRIVE",
+)
+HOST_LC_ALL_PROPERTY = ConfigurationProperty(
+    str,
+    "HOST_LC_ALL",
+    "HOST_LC_ALL",
+    "Override the system locale for the game (e.g. 'ja_JP.UTF-8'). Use this"
+    + " instead of LC_ALL.",
+    generated_environment_variable="HOST_LC_ALL",
+)
+WINE_FULLSCREEN_INTEGER_SCALING_PROPERTY = ConfigurationProperty(
+    bool,
+    "WINE_FULLSCREEN_INTEGER_SCALING",
+    "WINE_FULLSCREEN_INTEGER_SCALING",
+    "Enable integer scaling mode in fullscreen (useful for pixel-art games)",
+    generated_environment_variable="WINE_FULLSCREEN_INTEGER_SCALING",
+)
+
 
 class ProtonSelection(FeatureProvider):
     """
@@ -195,11 +242,17 @@ class ProtonSelection(FeatureProvider):
                 PROTON_NO_D3D11_PROPERTY,
                 PROTON_NO_ESYNC_PROPERTY,
                 PROTON_NO_FSYNC_PROPERTY,
+                PROTON_NO_NTSYNC_PROPERTY,
                 PROTON_USE_WINED3D_PROPERTY,
                 PROTON_DXVK_D3D8_PROPERTY,
                 PROTON_FORCE_LARGE_ADDRESS_AWARE_PROPERTY,
                 PROTON_PREFER_SDL_PROPERTY,
                 PROTON_USE_WOW64_PROPERTY,
+                PROTON_USE_XALIA_PROPERTY,
+                PROTON_HEAP_DELAY_FREE_PROPERTY,
+                PROTON_SET_GAME_DRIVE_PROPERTY,
+                HOST_LC_ALL_PROPERTY,
+                WINE_FULLSCREEN_INTEGER_SCALING_PROPERTY,
             ],
             "Proton",
         )
