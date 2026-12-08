@@ -66,6 +66,46 @@ WINE_WINDOWS_VERSION_PROPERTY = ConfigurationProperty(
     values_provider=Wine.get_windows_list_items,
 )
 
+WINE_DISABLE_VULKAN_OPWR_PROPERTY = ConfigurationProperty(
+    bool,
+    "WINE_DISABLE_VULKAN_OPWR",
+    "WINE_DISABLE_VULKAN_OPWR",
+    "Disable Vulkan other-process window rendering, which can cause issues on Wayland",
+    generated_environment_variable="WINE_DISABLE_VULKAN_OPWR",
+)
+
+WINE_DO_NOT_CREATE_DXGI_DEVICE_MANAGER_PROPERTY = ConfigurationProperty(
+    bool,
+    "WINE_DO_NOT_CREATE_DXGI_DEVICE_MANAGER",
+    "WINE_DO_NOT_CREATE_DXGI_DEVICE_MANAGER",
+    "Workaround for video playback issues caused by incomplete"
+    + " IMFDXGIDeviceManager support",
+    generated_environment_variable="WINE_DO_NOT_CREATE_DXGI_DEVICE_MANAGER",
+)
+
+WINE_USE_KWIN_HACKS_PROPERTY = ConfigurationProperty(
+    bool,
+    "WINE_USE_KWIN_HACKS",
+    "WINE_USE_KWIN_HACKS",
+    "Enable KDE windowing workarounds (needed for KDE older than 6.4 on Wayland"
+    + " or older than 6.6 on X11)",
+    generated_environment_variable="WINE_USE_KWIN_HACKS",
+)
+
+FNA3D_FORCE_DRIVER_PROPERTY = ConfigurationProperty(
+    str,
+    "FNA3D_FORCE_DRIVER",
+    "FNA3D_FORCE_DRIVER",
+    "Forces FNA games to use the given graphics driver (e.g. D3D11 to run"
+    + " through DXVK)",
+    generated_environment_variable="FNA3D_FORCE_DRIVER",
+    values_provider=lambda _runtime_configuration, _logger: [
+        ListItem("D3D11", "D3D11"),
+        ListItem("Vulkan", "Vulkan"),
+        ListItem("OpenGL", "OpenGL"),
+    ],
+)
+
 
 class WineConfig(FeatureProvider):
     """Provides Wine configuration features, including custom DLL overrides."""
@@ -79,6 +119,10 @@ class WineConfig(FeatureProvider):
                 WINE_FULLSCREEN_FSR_PROPERTY,
                 WINE_FULLSCREEN_FSR_MODE,
                 WINE_FULLSCREEN_FSR_CUSTOM_MODE_PROPERTY,
+                WINE_DISABLE_VULKAN_OPWR_PROPERTY,
+                WINE_DO_NOT_CREATE_DXGI_DEVICE_MANAGER_PROPERTY,
+                WINE_USE_KWIN_HACKS_PROPERTY,
+                FNA3D_FORCE_DRIVER_PROPERTY,
             ],
             "General",
             actions=[

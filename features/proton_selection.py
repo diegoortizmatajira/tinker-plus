@@ -3,6 +3,7 @@ Module for selecting proton version.
 """
 
 import logging
+import os
 from typing import override
 
 from core import (
@@ -215,6 +216,82 @@ WINE_FULLSCREEN_INTEGER_SCALING_PROPERTY = ConfigurationProperty(
     generated_environment_variable="WINE_FULLSCREEN_INTEGER_SCALING",
 )
 
+PROTON_OLD_GL_STRING_PROPERTY = ConfigurationProperty(
+    bool,
+    "PROTON_OLD_GL_STRING",
+    "PROTON_OLD_GL_STRING",
+    "Limit the GL extension string length, needed by some old games",
+    generated_environment_variable="PROTON_OLD_GL_STRING",
+)
+
+# Options that Proton reads from the comma-separated STEAM_COMPAT_CONFIG
+# variable instead of from dedicated environment variables.
+PROTON_VKD3D_FL12_PROPERTY = ConfigurationProperty(
+    bool,
+    "PROTON_VKD3D_FL12",
+    "Force Direct3D 12 feature level 12 (vkd3dfl12)",
+    "Forces the Direct3D 12 feature level to 12, for games that require it",
+)
+PROTON_VKD3D_BINDLESS_TB_PROPERTY = ConfigurationProperty(
+    bool,
+    "PROTON_VKD3D_BINDLESS_TB",
+    "VKD3D force bindless texel buffer (vkd3dbindlesstb)",
+    "Adds force_bindless_texel_buffer to VKD3D_CONFIG",
+)
+PROTON_NATIVE_VULKAN_LOADER_PROPERTY = ConfigurationProperty(
+    bool,
+    "PROTON_NATIVE_VULKAN_LOADER",
+    "Use the game's Vulkan loader (nativevulkanloader)",
+    "Uses the Vulkan loader bundled with the game. Breaks VR, but some games"
+    + " need it.",
+)
+PROTON_CMDLINE_APPEND_PROPERTY = ConfigurationProperty(
+    list,
+    "PROTON_CMDLINE_APPEND",
+    "Additional game command line arguments (cmdlineappend)",
+    "A list of arguments Proton appends to the game command line, one per entry.",
+)
+
+
+def escape_compat_config_value(value: str) -> str:
+    """Escapes backslashes and commas, as required inside STEAM_COMPAT_CONFIG."""
+    return value.replace("\\", "\\\\").replace(",", "\\,")
+
+
+def split_compat_config(value: str) -> list[str]:
+    """Splits a STEAM_COMPAT_CONFIG string on unescaped commas."""
+    items: list[str] = []
+    current = ""
+    escaped = False
+    for char in value:
+        if escaped:
+            current += char
+            escaped = False
+        elif char == "\\":
+            current += char
+            escaped = True
+        elif char == ",":
+            items.append(current)
+            current = ""
+        else:
+            current += char
+    items.append(current)
+    return [item for item in items if item]
+
+
+def build_compat_config_items(configuration: ConfigurationDictionary) -> list[str]:
+    """Builds the STEAM_COMPAT_CONFIG entries requested by the configuration."""
+    items: list[str] = []
+    if PROTON_VKD3D_FL12_PROPERTY.get(configuration):
+        items.append("vkd3dfl12")
+    if PROTON_VKD3D_BINDLESS_TB_PROPERTY.get(configuration):
+        items.append("vkd3dbindlesstb")
+    if PROTON_NATIVE_VULKAN_LOADER_PROPERTY.get(configuration):
+        items.append("nativevulkanloader")
+    for argument in PROTON_CMDLINE_APPEND_PROPERTY.get(configuration, []):
+        items.append("cmdlineappend:" + escape_compat_config_value(str(argument)))
+    return items
+
 
 class ProtonSelection(FeatureProvider):
     """
@@ -253,9 +330,34 @@ class ProtonSelection(FeatureProvider):
                 PROTON_SET_GAME_DRIVE_PROPERTY,
                 HOST_LC_ALL_PROPERTY,
                 WINE_FULLSCREEN_INTEGER_SCALING_PROPERTY,
+                PROTON_OLD_GL_STRING_PROPERTY,
+                PROTON_VKD3D_FL12_PROPERTY,
+                PROTON_VKD3D_BINDLESS_TB_PROPERTY,
+                PROTON_NATIVE_VULKAN_LOADER_PROPERTY,
+                PROTON_CMDLINE_APPEND_PROPERTY,
             ],
             "Proton",
         )
+
+    def __apply_compat_config(
+        self,
+        configuration: ConfigurationDictionary,
+        runtime_configuration: RuntimeConfiguration,
+    ):
+        """Merges the requested options into STEAM_COMPAT_CONFIG, keeping the
+        entries Steam already set for the game."""
+        requested = build_compat_config_items(configuration)
+        if not requested:
+            return
+        existing = split_compat_config(
+            (runtime_configuration.environment_variables or {}).get(
+                "STEAM_COMPAT_CONFIG", os.environ.get("STEAM_COMPAT_CONFIG", "")
+            )
+        )
+        merged = existing + [item for item in requested if item not in existing]
+        value = ",".join(merged)
+        self.logger.info("Setting STEAM_COMPAT_CONFIG to %s", value)
+        runtime_configuration.set_environment_variable("STEAM_COMPAT_CONFIG", value)
 
     @override
     def apply_configuration(
@@ -316,6 +418,8 @@ class ProtonSelection(FeatureProvider):
             "Using Steam Compatibility Tools path: %s",
             runtime_configuration.steam_compatibility_tools_path,
         )
+
+        self.__apply_compat_config(configuration, runtime_configuration)
 
         proton_logs_enabled = PROTON_LOG_PROPERTY.get(configuration)
         if proton_logs_enabled:
