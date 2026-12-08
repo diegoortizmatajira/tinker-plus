@@ -30,7 +30,7 @@ WINE_FULLSCREEN_FSR_PROPERTY = ConfigurationProperty(
     "WINE_FULLSCREEN_FSR",
     "Enable Fullscreen FSR Mode",
     "Enables Fullscreen FSR (FidelityFX Super Resolution) mode in Wine",
-    generated_environment_variable="WINE_FULLSCREEN_FSR_MODE",
+    generated_environment_variable="WINE_FULLSCREEN_FSR",
 )
 
 WINE_FULLSCREEN_FSR_MODE = ConfigurationProperty(

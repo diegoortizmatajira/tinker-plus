@@ -110,3 +110,21 @@ class TestWineConfigActions(unittest.TestCase):
 
 if __name__ == "__main__":
     _ = unittest.main()
+
+
+class TestWineFullscreenFsrEnvironment(unittest.TestCase):
+    """The FSR toggle and the FSR mode must export different variables."""
+
+    def test_toggle_does_not_export_the_mode_variable(self):
+        runtime = RuntimeConfiguration.empty()
+        feature = WineConfig()
+        for prop in feature.properties:
+            prop.translate_to_environment_variable(
+                {"WINE_FULLSCREEN_FSR": True, "WINE_FULLSCREEN_FSR_MODE": "quality"},
+                runtime,
+                feature.logger,
+            )
+        self.assertEqual(
+            runtime.environment_variables,
+            {"WINE_FULLSCREEN_FSR": "1", "WINE_FULLSCREEN_FSR_MODE": "quality"},
+        )
