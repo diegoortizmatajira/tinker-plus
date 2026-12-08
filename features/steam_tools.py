@@ -1,7 +1,7 @@
 """Feature provider for Steam tools and wrappers."""
 
 from typing import override
-from core import FeatureProvider
+from core import FeatureProvider, SteamUtil
 from model import (
     Command,
     CommandCategory,
@@ -181,17 +181,26 @@ class SteamTools(FeatureProvider):
             and runtime_configuration.steam_environment_data.cmd_steam_sniper
         ):
             self.logger.info("Enabling Steam Sniper wrapper.")
+
+            def sniper_wrapper(cmd: Command, rtm_cfg: RuntimeConfiguration) -> Command:
+                # The container must match the selected compatibility tool, which
+                # is resolved later than this feature, so look it up lazily.
+                runtime_cmd = SteamUtil.get_runtime_command(rtm_cfg, self.logger)
+                return Command(
+                    [
+                        Command.from_string(
+                            runtime_cmd
+                            or rtm_cfg.steam_environment_data.cmd_steam_sniper
+                            or ""
+                        ),
+                        "--",
+                        cmd,
+                    ]
+                )
+
             runtime_configuration.add_pipeline_wrapper(
                 CommandWrapper(
-                    lambda cmd, rtm_cfg: Command(
-                        [
-                            Command.from_string(
-                                rtm_cfg.steam_environment_data.cmd_steam_sniper or ""
-                            ),
-                            "--",
-                            cmd,
-                        ]
-                    ),
+                    wrapper=sniper_wrapper,
                     applies_for=[CommandCategory.GAME],
                     use_in_script=True,
                 )

@@ -13,7 +13,7 @@ from defaults import GAME_ENVIRONMENT_FILE_TEMPLATE
 
 REGEX_WRAPPER = r"(?P<stlwrapper>\/\S+\/steam-launch-wrapper)"
 REGEX_REAPER = r"(?P<reaper>\/\S+\/reaper)"
-REGEX_SNIPER = r"(?P<sniper>\/\S+\/SteamLinuxRuntime_sniper\/\S+\s+--\w+=\w+)"
+REGEX_SNIPER = r"(?P<sniper>\/\S+\/SteamLinuxRuntime_\w+\/\S+\s+--\w+=\w+)"
 REGEX_COMPATIBILITY = (
     r"(?P<compatibility>"
     + r"(?P<compatibility_dir>(?:\/[\w\.][\.\w\s\-']+\w)+)\/"

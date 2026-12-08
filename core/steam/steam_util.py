@@ -2,6 +2,7 @@
 
 import logging
 import os
+import re
 from pathlib import Path
 from typing import final
 from model import GameInfo, RuntimeConfiguration
@@ -83,6 +84,56 @@ class SteamUtil:
             "Could not find a valid Wine executable in the compatibility tool path."
         )
         return ""
+
+    @staticmethod
+    def get_runtime_command(
+        runtime_configuration: RuntimeConfiguration, logger: logging.Logger
+    ) -> str | None:
+        """
+        Resolves the Steam Linux Runtime entry point required by the selected
+        compatibility tool.
+
+        Reads `require_tool_appid` from the tool's `toolmanifest.vdf` and finds the
+        runtime's install folder in the matching Steam app manifest, so each Proton
+        version runs in the container it was built for (e.g. sniper or runtime 4.0).
+
+        Args:
+            runtime_configuration (RuntimeConfiguration): The runtime configuration
+            providing the selected compatibility tool and the Steam base folder.
+            logger (logging.Logger): The logger instance for logging messages.
+
+        Returns:
+            str | None: The runtime entry point command, or None if it could not be
+            resolved.
+        """
+        tool = runtime_configuration.steam_compatibility_tool
+        tools_path = runtime_configuration.steam_compatibility_tools_path
+        base = runtime_configuration.steam_environment_data.steam_base_folder
+        if not (tool and tools_path and base):
+            return None
+        try:
+            with open(
+                os.path.join(tools_path, tool, "toolmanifest.vdf"), encoding="utf-8"
+            ) as f:
+                match = re.search(r'"require_tool_appid"\s+"(\d+)"', f.read())
+            if not match:
+                return None
+            with open(
+                STEAM_MANIFESTS_TEMPLATE.format(base, match.group(1)),
+                encoding="utf-8",
+            ) as f:
+                install = re.search(r'"installdir"\s+"([^"]+)"', f.read())
+        except OSError as e:
+            logger.debug("Could not resolve runtime for '%s': %s", tool, e)
+            return None
+        if not install:
+            return None
+        command = (
+            f"{base}/steamapps/common/{install.group(1)}/_v2-entry-point "
+            + "--verb=waitforexitandrun"
+        )
+        logger.info("Runtime required by %s: %s", tool, command)
+        return command
 
     @staticmethod
     def get_game_info(
