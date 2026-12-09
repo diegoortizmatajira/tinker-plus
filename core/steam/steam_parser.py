@@ -179,12 +179,16 @@ class SteamParser:
 
         data.steam_app_id = from_env(ENV_STEAM_APP_ID)
         data.steam_game_id = from_env(ENV_STEAM_GAME_ID)
-        data.steam_base_folder = from_env(ENV_STEAM_BASE_FOLDER)
         data.steam_compat_app_id = from_env(ENV_STEAM_COMPAT_APP_ID)
         data.steam_compat_install_path = from_env(ENV_STEAM_COMPAT_INSTALL_PATH)
         data.steam_compat_data_path = from_env(ENV_STEAM_COMPAT_DATA_PATH)
         data.steam_compat_client_install_path = from_env(
             ENV_STEAM_COMPAT_CLIENT_INSTALL_PATH
+        )
+        # STEAM_BASE_FOLDER is not set when running as a Steam compatibility
+        # tool; Steam provides the same folder as STEAM_COMPAT_CLIENT_INSTALL_PATH.
+        data.steam_base_folder = (
+            from_env(ENV_STEAM_BASE_FOLDER) or data.steam_compat_client_install_path
         )
         # Store all relevant environment variables in a dictionary for potential future use
         data.environment_variables = {
