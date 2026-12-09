@@ -70,6 +70,19 @@ class TestWine(unittest.TestCase):
         command = mock_run.call_args[0][0]
         self.assertEqual(command.get_full_command(), "winecfg /v win10")
 
+    @patch("core.wine.ProcessRunner.run_in_wine_prefix")
+    def test_set_win_version_uses_selected_wine(
+        self, mock_run: unittest.mock.MagicMock
+    ):
+        mock_run.return_value = True
+        configuration = RuntimeConfiguration.empty()
+        configuration.wine = "/proton/files/bin/wine"
+        Wine.set_win_version("win10", configuration, TEST_LOGGER)
+        command = mock_run.call_args[0][0]
+        self.assertEqual(
+            command.get_full_command(), "/proton/files/bin/wine winecfg /v win10"
+        )
+
 
 if __name__ == "__main__":
     _ = unittest.main()
