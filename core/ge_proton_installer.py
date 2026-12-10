@@ -7,6 +7,7 @@ import shutil
 import tarfile
 import tempfile
 import urllib.request
+from urllib.parse import urlparse
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -14,6 +15,7 @@ from typing import cast
 GE_PROTON_RELEASES_URL = (
     "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases"
 )
+PLATFORM_SUFFIX = "x86_64"
 REQUEST_TIMEOUT_SECONDS = 30
 DOWNLOAD_CHUNK_SIZE = 1024 * 1024
 
@@ -43,12 +45,15 @@ def parse_release(data: dict[str, object]) -> GeProtonRelease | None:
     tag = str(data.get("tag_name", ""))
     tarball: str | None = None
     checksum: str | None = None
+    # Newer releases are published per architecture ("<tag>-x86_64.tar.gz");
+    # older ones have a single "<tag>.tar.gz".
+    suffixes = (f"-{PLATFORM_SUFFIX}", "")
     for asset in cast(list[dict[str, object]], data.get("assets") or []):
         name = str(asset.get("name", ""))
         url = str(asset.get("browser_download_url", ""))
-        if name == f"{tag}.tar.gz":
+        if name in [f"{tag}{suffix}.tar.gz" for suffix in suffixes]:
             tarball = url
-        elif name == f"{tag}.sha512sum":
+        elif name in [f"{tag}{suffix}.sha512sum" for suffix in suffixes]:
             checksum = url
     if not tag or not tarball:
         return None
@@ -132,7 +137,7 @@ def install(
     # Work on the same filesystem so the final move is atomic.
     with tempfile.TemporaryDirectory(dir=install_dir, prefix=".ge-proton-") as tmp:
         tmp_dir = Path(tmp)
-        archive = tmp_dir / f"{release.tag}.tar.gz"
+        archive = tmp_dir / Path(urlparse(release.tarball_url).path).name
         logger.info("Downloading %s", release.tarball_url)
         actual = _download(release.tarball_url, archive)
         if release.checksum_url:
@@ -149,11 +154,14 @@ def install(
         extract_dir = tmp_dir / "extracted"
         with tarfile.open(archive) as tar:
             tar.extractall(extract_dir, filter="data")
-        extracted = extract_dir / release.tag
-        if not extracted.is_dir():
+        # The archive holds one top-level folder, named "<tag>" in older
+        # releases and "<tag>-x86_64" in newer ones; install it as "<tag>".
+        folders = [entry for entry in extract_dir.iterdir() if entry.is_dir()]
+        if len(folders) != 1:
             raise GeProtonInstallError(
-                f"Archive does not contain the expected '{release.tag}' folder."
+                f"Archive should contain a single top-level folder, found {len(folders)}."
             )
+        extracted = folders[0]
         _ = shutil.move(str(extracted), str(target))
     logger.info("Installed %s into %s", release.tag, target)
     return target
