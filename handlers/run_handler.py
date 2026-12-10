@@ -52,7 +52,9 @@ class RunHandler(BaseHandler):
         )
         _ = run_parser.add_argument(
             "game_command",
-            nargs="+",  # Accepts any number of arguments as a list
+            # Everything after the executable belongs to the game, including
+            # dash-prefixed options such as "-uplay_steam_mode".
+            nargs=argparse.REMAINDER,
             help=(
                 "The command to launch the game followed by its parameters"
                 " (e.g., executable + arguments)"
@@ -72,6 +74,9 @@ class RunHandler(BaseHandler):
         dry_run = getattr(args, "dry", False)
         execute_trainer = getattr(args, "trainer", True)
         game_command = getattr(args, "game_command", [])
+        if not game_command:
+            logger.error("The run command requires the game command to execute.")
+            return
 
         try:
             runtime = self.get_runtime_provider(game_command, dry_run)
