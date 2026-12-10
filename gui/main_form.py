@@ -27,6 +27,7 @@ from defaults import (
     LOG_USER_ACTION,
 )
 from gui.generator import Generator
+from gui.system_font import apply_system_font
 
 
 # pylint: disable=too-many-instance-attributes
@@ -85,6 +86,7 @@ class MainForm:
             f"Tinker-Plus: {runtime_provider.runtime_configuration.game_info.name}",
             themename="superhero",
         )
+        apply_system_font()
         self.form.geometry("1024x768")
         self.form.minsize(1024, 768)
         # Create the main Notebook (tabbed control)
