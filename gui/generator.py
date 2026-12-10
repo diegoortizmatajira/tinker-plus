@@ -3,6 +3,7 @@
 from typing import Any, ClassVar, cast, final
 
 import ttkbootstrap as ttk
+from ttkbootstrap.widgets.scrolled import ScrolledFrame
 from ttkbootstrap.style import DANGER, INFO, PRIMARY, SUCCESS
 
 from core import (
@@ -156,8 +157,10 @@ class Generator:
         self.property_wrappers.clear()
         properties = self.__get_categorized_properties()
         for tab_name, categories in properties.items():
-            new_tab = ttk.Frame(notebook)
-            notebook.add(new_tab, text=tab_name)
+            # Scrolls vertically (mouse wheel or scrollbar) when the content
+            # does not fit in the window.
+            new_tab = ScrolledFrame(notebook, autohide=True)
+            notebook.add(new_tab.container, text=tab_name)
             self.generate_tab_content(new_tab, categories)
         # Generate the actions tab
         actions_tab = ttk.Frame(notebook)
@@ -176,7 +179,9 @@ class Generator:
                     ).pack(side="left", padx=5, pady=5)
 
     def generate_tab_content(
-        self, tab: ttk.Frame, categories: dict[str, list[AnyConfigurationProperty]]
+        self,
+        tab: ttk.Frame | ScrolledFrame,
+        categories: dict[str, list[AnyConfigurationProperty]],
     ):
         """
         Populates the given tab with categorized configuration properties.
@@ -186,7 +191,7 @@ class Generator:
         properties' types. Supported property types include boolean, string, and list.
 
         Args:
-            - tab (ttk.Frame): The tab frame where the categorized properties will be added.
+            - tab (ttk.Frame | ScrolledFrame): The tab frame where the categorized properties will be added.
             - categories (dict[str, list[ConfigurationProperty]]): A dictionary where keys
             represent category names and values are the list of configuration properties
             for each category.
