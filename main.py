@@ -12,6 +12,7 @@ from typing import Any
 from core import LogFactory
 from handlers.base_handler import BaseHandler
 from handlers.execute_action_handler import ExecuteActionHandler
+from handlers.ge_proton_handler import GeProtonHandler
 from handlers.generate_documentation_handler import GenerateDocumentationHandler
 from handlers.install_handler import InstallHandler
 from handlers.list_actions_handler import ListActionsHandler
@@ -50,6 +51,7 @@ def main():
     _ = ExecuteActionHandler(subparsers, command_handlers)
     _ = ListGamesHandler(subparsers, command_handlers)
     _ = ValidateGamesConfigHandler(subparsers, command_handlers)
+    _ = GeProtonHandler(subparsers, command_handlers)
 
     if len(sys.argv) == 1:
         parser.print_help()
