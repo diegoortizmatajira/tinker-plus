@@ -24,6 +24,8 @@ def _make_tarball(tag: str = TAG) -> bytes:
 
 
 class _FakeResponse(io.BytesIO):
+    headers: dict[str, str] = {}
+
     def __enter__(self):
         return self
 

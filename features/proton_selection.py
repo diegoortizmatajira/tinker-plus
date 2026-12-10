@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import override
 
 from core import (
+    FeatureAction,
     FeatureProvider,
     LogFactory,
     SteamUtil,
@@ -388,7 +389,30 @@ class ProtonSelection(FeatureProvider):
                 PROTON_CMDLINE_APPEND_PROPERTY,
             ],
             "Proton",
+            actions=[
+                FeatureAction(
+                    "manage-ge-proton",
+                    "Manage GE-Proton",
+                    "Download, install or remove GE-Proton versions.",
+                    self.__manage_ge_proton,
+                ),
+            ],
         )
+
+    def __manage_ge_proton(
+        self,
+        _configuration: ConfigurationDictionary,
+        runtime_configuration: RuntimeConfiguration,
+    ) -> None:
+        """Opens the GE-Proton install dialog (imported lazily: GUI only)."""
+        # pylint: disable=import-outside-toplevel
+        from core import ge_proton_installer
+        from gui.ge_proton_dialog import open_ge_proton_dialog
+
+        install_dir = ge_proton_installer.compat_tools_dir(
+            runtime_configuration.steam_environment_data.steam_base_folder
+        )
+        open_ge_proton_dialog(install_dir, self.logger)
 
     def __warn_unsupported_options(
         self,

@@ -8,9 +8,15 @@ import tarfile
 import tempfile
 import urllib.request
 from urllib.parse import urlparse
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
+
+from core.steam.defaults import (
+    DEFAULT_STEAM_COMPATIBILITY_TOOLS_FOLDER,
+    DEFAULT_STEAM_FOLDER,
+)
 
 GE_PROTON_RELEASES_URL = (
     "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases"
@@ -18,6 +24,10 @@ GE_PROTON_RELEASES_URL = (
 PLATFORM_SUFFIX = "x86_64"
 REQUEST_TIMEOUT_SECONDS = 30
 DOWNLOAD_CHUNK_SIZE = 1024 * 1024
+
+
+ProgressCallback = Callable[[int, int | None], None]
+"""Called with (bytes downloaded, total bytes or None when unknown)."""
 
 
 class GeProtonInstallError(Exception):
@@ -97,13 +107,21 @@ def list_installed(install_dir: Path) -> list[str]:
     )
 
 
-def _download(url: str, destination: Path) -> str:
+def _download(
+    url: str, destination: Path, progress: ProgressCallback | None = None
+) -> str:
     """Downloads a URL to a file and returns its SHA-512 hex digest."""
     digest = hashlib.sha512()
+    done = 0
     with _open(url) as response, destination.open("wb") as output:
+        length = response.headers.get("Content-Length") if response.headers else None
+        total = int(length) if length and length.isdigit() else None
         while chunk := response.read(DOWNLOAD_CHUNK_SIZE):
             digest.update(chunk)
-            output.write(chunk)
+            _ = output.write(chunk)
+            done += len(chunk)
+            if progress:
+                progress(done, total)
     return digest.hexdigest()
 
 
@@ -121,6 +139,7 @@ def install(
     install_dir: Path,
     logger: logging.Logger,
     dry_run: bool = False,
+    progress: ProgressCallback | None = None,
 ) -> Path:
     """Downloads, verifies and extracts a release into the install folder.
 
@@ -139,7 +158,7 @@ def install(
         tmp_dir = Path(tmp)
         archive = tmp_dir / Path(urlparse(release.tarball_url).path).name
         logger.info("Downloading %s", release.tarball_url)
-        actual = _download(release.tarball_url, archive)
+        actual = _download(release.tarball_url, archive, progress)
         if release.checksum_url:
             expected = _expected_checksum(release.checksum_url, archive.name)
             if actual != expected:
@@ -181,3 +200,12 @@ def remove(
         return
     shutil.rmtree(target)
     logger.info("Removed %s", target)
+
+
+def compat_tools_dir(steam_base_folder: str | None = None) -> Path:
+    """Returns Steam's compatibilitytools.d folder for the given Steam folder."""
+    return Path(
+        DEFAULT_STEAM_COMPATIBILITY_TOOLS_FOLDER.format(
+            steam_base_folder or DEFAULT_STEAM_FOLDER
+        )
+    )

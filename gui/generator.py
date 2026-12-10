@@ -102,6 +102,9 @@ class Generator:
             raise ValueError("Runtime configuration is required")
         self.runtime_provider = runtime_provider
         self.property_wrappers: list[PropertyWrapper[Any]] = []  # pyright: ignore[reportExplicitAny]
+        self.value_comboboxes: list[
+            tuple[AnyConfigurationProperty, ttk.Combobox]
+        ] = []
         self.logger = LogFactory.singleton().get_logger(self.__class__.__name__)
 
     def __add_wrapper(self, config_property: AnyConfigurationProperty) -> ttk.Variable:
@@ -139,6 +142,8 @@ class Generator:
                 self.runtime_provider.configuration,
                 self.runtime_provider.runtime_configuration,
             )
+            # Actions may change what is available (e.g. install a Proton).
+            self.refresh_value_lists()
 
         return new_action
 
@@ -155,6 +160,7 @@ class Generator:
             notebook (Notebook): The notebook widget where tabs will be added.
         """
         self.property_wrappers.clear()
+        self.value_comboboxes.clear()
         properties = self.__get_categorized_properties()
         for tab_name, categories in properties.items():
             # Scrolls vertically (mouse wheel or scrollbar) when the content
@@ -240,7 +246,7 @@ class Generator:
                 elif prop.type_ref is str:
                     if prop.values_provider:
                         # Create a dropdown if there are predefined values
-                        ttk.Combobox(
+                        combobox = ttk.Combobox(
                             category_frame,
                             values=[
                                 item.value or item.name
@@ -251,7 +257,11 @@ class Generator:
                                 or []
                             ],
                             textvariable=prop_var,
-                        ).grid(row=row, column=1, sticky="ew", padx=5, pady=5)
+                        )
+                        combobox.grid(
+                            row=row, column=1, sticky="ew", padx=5, pady=5
+                        )
+                        self.value_comboboxes.append((prop, combobox))
                     else:
                         # Create a text entry for string properties
                         ttk.Entry(category_frame, textvariable=prop_var).grid(
@@ -267,6 +277,19 @@ class Generator:
                         row=row, column=1, sticky="ew", padx=5, pady=5
                     )
                 row += 1
+
+    def refresh_value_lists(self):
+        """Reloads the choices of every dropdown fed by a values provider."""
+        for prop, combobox in self.value_comboboxes:
+            combobox.configure(
+                values=[
+                    item.value or item.name
+                    for item in prop.get_possible_values(
+                        self.runtime_provider.runtime_configuration, self.logger
+                    )
+                    or []
+                ]
+            )
 
     def display_values(self, configuration: ConfigurationDictionary):
         """Sets the GUI variables from the configuration properties."""
