@@ -13,6 +13,11 @@ dependencies = [
 [project.scripts]
 tplus = "main:main"
 
+[tool.uv]
+# Prefer the distro Python: its Tk is built with Xft, so the GUI uses system
+# fonts. uv's standalone Pythons fall back to a pixelated X11 bitmap font.
+python-preference = "system"
+
 [tool.pylint]
 init-hook = "import sys; sys.path.insert(0, \".\")"
 
